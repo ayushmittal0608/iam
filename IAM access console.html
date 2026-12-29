@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IAM access console</title>
+<meta name="claude:search" content="An interactive console for an AWS IAM and Organizations style database design. Test whether a session can perform an action and see each authorization check, browse the organization tree, and view the tables. Also known as an IAM policy simulator.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f5f6f9;--card:#fff;--ink:#141b2d;--mute:#5b647a;--line:#dde1ea;--acc:#3346d3;--soft:#eceefd;--ok:#0f7049;--okbg:#e3f4ec;--no:#b4232a;--nobg:#fdeaea;--side:#171d33;--sideink:#c5cbe0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1424;--card:#181f34;--ink:#e9ecf6;--mute:#9aa3bd;--line:#2c3552;--acc:#97a5ff;--soft:#242d52;--ok:#62d6a4;--okbg:#153a2d;--no:#ff9194;--nobg:#46202a;--side:#0a0e1b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1424;--card:#181f34;--ink:#e9ecf6;--mute:#9aa3bd;--line:#2c3552;--acc:#97a5ff;--soft:#242d52;--ok:#62d6a4;--okbg:#153a2d;--no:#ff9194;--nobg:#46202a;--side:#0a0e1b}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'IBM Plex Sans',system-ui,sans-serif}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+aside{background:var(--side);color:var(--sideink);padding:20px 12px}
+aside strong{display:block;color:#fff;font-size:17px;padding:0 10px 14px}
+aside h3{font-size:12px;font-weight:500;opacity:.65;margin:18px 10px 6px}
+aside button{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;border:0;color:inherit;text-align:left;white-space:nowrap}
+aside button[aria-pressed=true]{background:#2d3766;color:#fff}
+main{padding:28px;min-width:0}
+h1{font-size:24px;margin:0 0 18px;text-transform:capitalize}h2{font-size:16px;margin:0 0 12px}
+button,select,input:not([type=checkbox]){font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 11px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+.primary{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:500}
+[aria-pressed=true]{font-weight:700;border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+label{display:block;margin-bottom:12px;color:var(--mute)}label select,label input:not([type=checkbox]){display:block;width:100%;margin-top:4px}
+.verdict{font-size:30px;font-weight:700;margin:0 0 16px;padding:12px 16px;border-radius:8px}.ok{background:var(--okbg);color:var(--ok)}.no{background:var(--nobg);color:var(--no)}
+ol,ul{list-style:none;margin:0;padding:0}
+ol li{position:relative;padding:0 0 16px 28px}
+ol li:before{position:absolute;left:0;top:1px;width:18px;height:18px;border-radius:50%;text-align:center;font-size:11px;line-height:18px;content:'✓';background:var(--okbg);color:var(--ok)}
+ol li.fail:before{content:'✕';background:var(--nobg);color:var(--no)}
+ol li:not(:last-child):after{content:'';position:absolute;left:8px;top:22px;bottom:3px;width:2px;background:var(--line)}
+li small{display:block;color:var(--mute)}
+ul ul{padding-left:16px;border-left:1px solid var(--line)}
+ul button{margin:3px 0}ul button span{color:var(--mute);font-size:12px;margin-left:8px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th{color:var(--mute);font-weight:500;text-transform:capitalize}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:hover,tr:hover td{background:var(--soft)}
+td small{color:var(--mute);margin-left:6px}
+.pill{background:var(--soft);border-radius:20px;padding:2px 9px;font-size:12px}
+.bar{display:flex;gap:10px;margin-bottom:14px}.bar input{flex:1;min-width:0}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);overflow:auto;background:var(--card);border-left:1px solid var(--line);box-shadow:-12px 0 32px #0003;z-index:5;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.drawer .box{border:0}.drawer .grid{display:block}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:0;margin-bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:6;width:max-content;max-width:90%}
+.toast:empty{display:none}
+p{color:var(--mute);margin:12px 0 0}p.verdict.ok{color:var(--ok)}p.verdict.no{color:var(--no)}
+@media(max-width:720px){.app{display:block}aside{display:flex;overflow-x:auto;padding:8px;gap:4px}aside strong,aside h3{display:none}aside button{width:auto}main{padding:18px 14px}}
+</style>
+</head>
+<body>
+<div class="app"><aside id="nav"></aside><main><h1 id="title"></h1><div id="view"></div></main></div>
+<div class="toast" role="status" id="toast"></div>
+<script>
+const T=(cols,rows)=>rows.split(';').map(r=>Object.fromEntries(r.split('|').map((v,i)=>[cols.split(' ')[i],v||'NULL'])));
+let db={
+hierarchy_nodes:T('node_id parent_id node_type name','N001||ROOT|Root;N002|N001|OU|Engineering;N003|N002|OU|Development;N004|N003|ACCOUNT|Dev Account;N005|N004|USER|Ayush;N006|N004|USER|Rahul;N007|N002|OU|Finance;N008|N007|ACCOUNT|Finance Account;N009|N008|USER|Priya'),
+groups:T('group_id name account_id','G001|Developers|N004;G002|Administrators|N004;G003|FinanceTeam|N008'),
+roles:T('role_id name account_id','R001|DeveloperRole|N004;R002|AdminRole|N004;R003|FinanceRole|N008'),
+resources:T('resource_id resource_type resource_name arn','RES001|S3|dev-storage|arn:aws:s3:::dev-storage;RES002|EC2|dev-server|arn:aws:ec2:ap-south-1:111111111111:instance/i-001;RES003|RDS|finance-db|arn:aws:rds:ap-south-1:222222222222:db:finance-db'),
+policies:T('policy_id name policy_type resource_id actions principal_id','P001|S3ReadPolicy|IDENTITY|RES001|s3:GetObject,s3:ListBucket|;P002|EC2ManagePolicy|IDENTITY|RES002|ec2:DescribeInstances,ec2:StartInstances,ec2:StopInstances|;P003|FinanceDBPolicy|RESOURCE|RES003|rds-db:connect|R003;P004|DeveloperBoundary|PERMISSIONS_BOUNDARY||s3:,ec2:|;P005|SessionRestriction|SESSION||s3:,ec2:Describe|;P006|DenyOutsideRegion|IDENTITY|||'),
+service_control_policies:T('scp_id name policy_id','SCP001|RegionRestriction|P006'),
+attachments:T('attachment_id source_type source_id target_type target_id','A001|USER|N005|GROUP|G001;A002|USER|N006|GROUP|G001;A003|GROUP|G001|ROLE|R001;A004|USER|N005|ROLE|R002;A005|ROLE|R001|POLICY|P001;A006|ROLE|R001|POLICY|P002;A007|RESOURCE|RES003|POLICY|P003;A008|ROLE|R001|POLICY|P004;A009|SCP|SCP001|NODE|N001;A010|USER|N005|POLICY|P005'),
+sessions:T('session_id user_id account_id role_id session_policy_id status','S001|N005|N004|R001|P005|ACTIVE;S002|N006|N004|R001||ACTIVE;S003|N009|N008|R003||EXPIRED')};
+
+const KEY='iam-db-v1',seed=JSON.stringify(db);
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.sessions)db=v}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){msg='This browser blocked saving. Changes last until you close the page.'}};
+const list=p=>{const v=(by('policies','policy_id',p)||{}).actions||'';return v==='NULL'?[]:v.split(',').map(x=>x.trim()).filter(Boolean)};
+const has=(p,a)=>list(p).some(x=>a.startsWith(x));
+let draft=null,editing=null,pending=null,msg='';
+const types={node_type:'ROOT OU ACCOUNT USER',policy_type:'IDENTITY RESOURCE PERMISSIONS_BOUNDARY SESSION',status:'ACTIVE EXPIRED',resource_type:'S3 EC2 RDS',source_type:'USER GROUP ROLE RESOURCE SCP',target_type:'GROUP ROLE POLICY NODE'};
+const kinds={USER:'hierarchy_nodes',NODE:'hierarchy_nodes',GROUP:'groups',ROLE:'roles',POLICY:'policies',RESOURCE:'resources',SCP:'service_control_policies'};
+const fks={parent_id:'hierarchy_nodes',account_id:'hierarchy_nodes',user_id:'hierarchy_nodes',role_id:'roles',principal_id:'roles',policy_id:'policies',resource_id:'resources',session_policy_id:'policies',source_id:1,target_id:1};
+const optional=['parent_id','resource_id','session_policy_id','principal_id','actions'];
+const cols=t=>Object.keys(JSON.parse(seed)[t][0]);
+const used=(t,id)=>Object.entries(db).some(([n,rows])=>rows.some(r=>Object.entries(r).some(([k,v],i)=>v===id&&fks[k]&&!(i===0&&n===t))));
+function choices(col){
+ let t=fks[col],rows;
+ if(t===1)t=kinds[draft[col.replace('id','type')]];
+ if(!t)return[];
+ rows=db[t];
+ const only={account_id:'ACCOUNT',user_id:'USER'}[col]||(draft[col.replace('id','type')]==='USER'?'USER':null);
+ if(only)rows=rows.filter(r=>r.node_type===only);
+ if(col==='session_policy_id')rows=rows.filter(r=>r.policy_type==='SESSION');
+ if(col==='parent_id'&&editing)rows=rows.filter(r=>{for(let n=r;n;n=by(t,'node_id',n.parent_id))if(n.node_id===editing)return false;return true});
+ return rows.map(r=>{const v=Object.values(r);return[v[0],`${v[0]} ${r.name||r.resource_name||''}`]});
+}
+function form(){
+ return`<div class="box" style="margin-bottom:16px"><h2>${editing?'Edit '+editing:'Add a row'}</h2><div class="grid">${cols(table).map((c,i)=>{const v=draft[c]||'';
+ if(types[c]||fks[c]&&i)return`<label>${c}<select data-col="${c}">${opts([['',optional.includes(c)?'None':'Choose'],...(types[c]?types[c].split(' ').map(x=>[x,x]):choices(c))],v)}</select></label>`;
+ return`<label>${c}${c==='actions'?' (comma separated)':''}<input data-col="${c}" value="${v}"${!i&&editing?' readonly':''}></label>`}).join('')}</div><button class="primary" data-save="1">${editing?'Save changes':'Add row'}</button> <button data-cancel="1">Cancel</button></div>`;
+}
+function commit(){
+ const c=cols(table),row={};
+ for(const k of c){const v=(draft[k]||'').trim();if(/[<>"&]/.test(v))return msg=`${k} can't contain < > " or &.`;if(!v&&!optional.includes(k))return msg=`Fill in ${k}.`;row[k]=v||'NULL'}
+ const id=row[c[0]],old=editing&&by(table,c[0],editing);
+ if(!old&&Object.values(db).some(rs=>rs.some(r=>Object.values(r)[0]===id)))return msg=`${id} already exists. Use another ID.`;
+ if(table==='hierarchy_nodes'&&(row.node_type==='ROOT')!==(row.parent_id==='NULL'))return msg='A ROOT has no parent, and every other node needs one.';
+ if(old&&used(table,id)&&['node_type','policy_type'].some(k=>old[k]!==row[k]))return msg=`${id} is in use, so its type can't change.`;
+ if(old)Object.assign(old,row);else db[table].push(row);
+ draft=editing=null;msg=`Saved ${id}.`;save();
+}
+const by=(t,k,v)=>db[t].find(r=>r[k]===v);
+const links=(st,s,tt)=>db.attachments.filter(a=>a.source_type===st&&a.source_id===s&&a.target_type===tt).map(a=>a.target_id);
+const name=id=>by('hierarchy_nodes','node_id',id).name;
+
+function evaluate(s,action,region,force){
+ const res=f.res,role=s.role_id,steps=[];
+ const add=(t,pass,why)=>steps.push({t,pass,why});
+ add('Session is active',s.status==='ACTIVE'||force,`${s.session_id} is ${s.status}${force&&s.status!=='ACTIVE'?', treated as active for this test':''}`);
+ const mine=[...links('USER',s.user_id,'ROLE'),...links('USER',s.user_id,'GROUP').flatMap(g=>links('GROUP',g,'ROLE'))];
+ const assumed=mine.includes(role);
+ add('User can use the role',assumed,assumed?`${name(s.user_id)} has ${by('roles','role_id',role).name}`:`No attachment links ${name(s.user_id)} to ${by('roles','role_id',role).name}`);
+ const scps=[];for(let n=by('hierarchy_nodes','node_id',s.account_id);n;n=by('hierarchy_nodes','node_id',n.parent_id))db.attachments.filter(a=>a.source_type==='SCP'&&a.target_id===n.node_id).forEach(a=>scps.push(by('service_control_policies','scp_id',a.source_id)));
+ const denied=region!=='ap-south-1'&&scps.some(x=>x.policy_id==='P006');
+ add('No explicit deny from an SCP',!denied,denied?`RegionRestriction denies requests in ${region}`:`${scps.map(x=>x.name).join(', ')} does not block ${region}`);
+ const ids=links('ROLE',role,'POLICY').map(p=>by('policies','policy_id',p));
+ const grant=ids.find(p=>p.policy_type==='IDENTITY'&&p.resource_id===res&&has(p.policy_id,action));
+ const rg=links('RESOURCE',res,'POLICY').find(p=>by('policies','policy_id',p).principal_id===role&&has(p,action));
+ add('A policy grants the action',!!(grant||rg),grant?`${grant.name} allows it`:rg?`${by('policies','policy_id',rg).name} allows this role`:'Nothing allows it, so it is denied by default');
+ const b=ids.find(p=>p.policy_type==='PERMISSIONS_BOUNDARY');
+ add('Within the permissions boundary',!b||has(b.policy_id,action),b?`${b.name} ${has(b.policy_id,action)?'includes':'excludes'} it`:'No boundary on this role');
+ const sp=s.session_policy_id;
+ add('Within the session policy',sp==='NULL'||has(sp,action),sp==='NULL'?'No session policy':`SessionRestriction ${has(sp,action)?'includes':'excludes'} it`);
+ return steps;
+}
+
+let tab='Test access',table='hierarchy_nodes',node='N005';
+const f={s:'S001',a:'s3:GetObject',res:'RES001',r:'ap-south-1',force:false};
+const $=id=>document.getElementById(id);
+const opts=(list,sel)=>list.map(([v,l])=>`<option value="${v}"${v===sel?' selected':''}>${l}</option>`).join('');
+const tbl=rows=>rows.length?`<div class="scroll"><table><tr>${Object.keys(rows[0]).map(k=>`<th>${k}</th>`).join('')}</tr>${rows.map(r=>`<tr>${Object.values(r).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p>None</p>';
+const tree=p=>db.hierarchy_nodes.filter(n=>n.parent_id===p).map(n=>`<li><button data-node="${n.node_id}" aria-pressed="${n.node_id===node}">${n.name}<span>${n.node_type}</span></button><ul>${tree(n.node_id)}</ul></li>`).join('');
+
+function detail(){
+ const n=by('hierarchy_nodes','node_id',node);if(!n)return'<p>Select a node.</p>';let h=`<h2>${n.name}</h2><p>${n.node_type} ${n.node_id}</p>`;
+ if(n.node_type==='USER'){
+  const g=links('USER',node,'GROUP');
+  const r=[...new Set([...links('USER',node,'ROLE'),...g.flatMap(x=>links('GROUP',x,'ROLE'))])];
+  h+=`<p>Groups: ${g.map(x=>by('groups','group_id',x).name).join(', ')||'none'}</p><p>Roles: ${r.map(x=>by('roles','role_id',x).name).join(', ')||'none'}</p>`+tbl(db.sessions.filter(s=>s.user_id===node));
+ }else if(n.node_type==='ACCOUNT')h+=tbl(db.groups.filter(x=>x.account_id===node))+tbl(db.roles.filter(x=>x.account_id===node));
+ else h+=`<p>SCPs attached here: ${db.attachments.filter(a=>a.source_type==='SCP'&&a.target_id===node).map(a=>by('service_control_policies','scp_id',a.source_id).name).join(', ')||'none'}</p>`;
+ return h;
+}
+
+let q='';
+const pretty=k=>k.replace(/_/g,' ');
+function cell(c,v,i){
+ if(v==='NULL')return'<small>none</small>';
+ if(types[c])return`<span class="pill">${v}</span>`;
+ if(i&&fks[c]){const r=Object.values(db).flat().find(x=>Object.values(x)[0]===v);const n=r&&(r.name||r.resource_name);return n?`${n}<small>${v}</small>`:v}
+ return v;
+}
+const body=()=>db[table].map(r=>{const id=Object.values(r)[0],h=cols(table).map((c,i)=>`<td>${cell(c,r[c]||'NULL',i)}</td>`).join('');
+ return h.replace(/<[^>]*>/g,' ').toLowerCase().includes(q.toLowerCase())?`<tr>${h}<td><button data-edit="${id}">Edit</button> <button data-del="${id}">${pending===id?'Confirm delete':'Delete'}</button></td></tr>`:''}).join('')||`<tr><td colspan="9">${q?'No rows match your search.':'No rows yet. Add one to start.'}</td></tr>`;
+
+function render(){
+ const item=(t,label,n='')=>`<button data-tab="${t}" aria-pressed="${t===tab}"><span>${label}</span>${n}</button>`;
+ $('nav').innerHTML=`<strong>IAM console</strong>${item('Test access','Test access')}${item('Organization','Organization')}<h3>Data</h3>`+Object.keys(db).map(k=>`<button data-table="${k}" data-tab="Tables" aria-pressed="${tab==='Tables'&&k===table}"><span style="text-transform:capitalize">${pretty(k)}</span><span>${db[k].length}</span></button>`).join('');
+ $('title').textContent=tab==='Tables'?pretty(table):tab;
+ let h;
+ if(tab==='Test access'&&!db.sessions.length)h='<p>Add a session to test access.</p>';
+ else if(tab==='Test access'){
+  if(!by('sessions','session_id',f.s))f.s=db.sessions[0].session_id;
+  if(!by('resources','resource_id',f.res))f.res=(db.resources[0]||{}).resource_id;
+  const acts=[...new Set(['s3:DeleteObject',...db.policies.flatMap(p=>list(p.policy_id)).filter(x=>!x.endsWith(':'))])];
+  if(!acts.includes(f.a))f.a=acts[0];
+  const st=evaluate(by('sessions','session_id',f.s),f.a,f.r,f.force),ok=st.every(x=>x.pass);
+  h=`<div class="grid"><div class="box"><h2>Request</h2>
+  <label>Session<select id="s">${opts(db.sessions.map(s=>[s.session_id,`${name(s.user_id)} as ${by('roles','role_id',s.role_id).name} (${s.session_id})`]),f.s)}</select></label>
+  <label>Action<select id="a">${opts(acts.map(a=>[a,a]),f.a)}</select></label>
+  <label>Resource<select id="res">${opts(db.resources.map(x=>[x.resource_id,x.resource_name]),f.res)}</select></label>
+  <label>Region<select id="r">${opts([['ap-south-1','ap-south-1'],['us-east-1','us-east-1']],f.r)}</select></label>
+  <label><input type="checkbox" id="force"${f.force?' checked':''}> Treat expired session as active</label></div>
+  <div class="box" aria-live="polite"><p class="verdict ${ok?'ok':'no'}" style="margin:0 0 16px">${ok?'Allowed':'Denied'}</p><ol>${st.map(x=>`<li class="${x.pass?'pass':'fail'}">${x.t}<small>${x.why}</small></li>`).join('')}</ol></div></div>`;
+ }else if(tab==='Organization')h=`<div class="grid"><div class="box scroll"><ul>${tree('NULL')}</ul></div><div class="box scroll">${detail()}</div></div>`;
+ else h=`<div class="bar"><input id="q" type="search" aria-label="Search rows" placeholder="Search ${pretty(table)}" value="${q.replace(/"/g,'&quot;')}"><button class="primary" data-add="1">Add row</button></div>
+ <div class="box scroll" style="padding:6px 10px"><table><thead><tr>${cols(table).map(c=>`<th>${pretty(c)}</th>`).join('')}<th></th></tr></thead><tbody id="rows">${body()}</tbody></table></div>
+ <p><button data-reset="1">${pending==='reset'?'Confirm: replace all my changes':'Restore sample data'}</button></p>${draft?`<div class="drawer" role="dialog" aria-label="Row editor">${form()}</div>`:''}`;
+ $('view').innerHTML=h;
+ $('toast').textContent=msg;
+}
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('rows').innerHTML=body()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&draft){draft=editing=null;msg='';render()}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;msg='';
+ if(d.tab||d.table){draft=editing=null;q=''}
+ if(d.add){editing=null;draft={};const c=cols(table)[0],p=Object.values(db[table][0]||JSON.parse(seed)[table][0])[0].replace(/\d+$/,'');let n=1;while(db[table].some(r=>r[c]===p+String(n).padStart(3,'0')))n++;draft[c]=p+String(n).padStart(3,'0')}
+ if(d.edit){editing=d.edit;draft={...by(table,cols(table)[0],d.edit)};for(const k in draft)if(draft[k]==='NULL')draft[k]=''}
+ if(d.cancel)draft=editing=null;
+ if(d.save)commit();
+ if(d.del){if(used(table,d.del))msg=`${d.del} is still referenced by other rows. Remove those first.`;else if(pending===d.del){db[table]=db[table].filter(r=>Object.values(r)[0]!==d.del);msg=`Deleted ${d.del}.`;draft=editing=null;save()}}
+ if(d.reset&&pending==='reset'){db=JSON.parse(seed);draft=editing=null;msg='Sample data restored.';save()}
+ pending=d.del&&pending!==d.del&&!used(table,d.del)?d.del:d.reset&&pending!=='reset'?'reset':null;
+ tab=d.tab||tab;table=d.table||table;node=d.node||node;render();const again=document.querySelector(`[data-${Object.keys(d)[0]}="${Object.values(d)[0]}"]`);if(d.add||d.edit)document.querySelector('.drawer [data-col]:not([readonly])').focus();else again&&again.focus()});
+document.addEventListener('input',e=>{const c=e.target.dataset.col;if(c)draft[c]=e.target.value});
+document.addEventListener('change',e=>{const c=e.target.dataset.col;if(c){draft[c]=e.target.value;if(c.endsWith('_type')){const k=c.replace('type','id');if(fks[k])draft[k]='';render()}return}const id=e.target.id;if(id==='q')return;f[id]=id==='force'?e.target.checked:e.target.value;render();$(id).focus()});
+render();
+</script>
+</body>
+</html>
