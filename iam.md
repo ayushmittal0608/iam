@@ -271,3 +271,9 @@ The architecture separates:
 - **Sessions:** Temporary authenticated access.
 
 This design provides a foundation for implementing centralized authorization, hierarchical access control and policy evaluation in a Node.js backend using PostgreSQL and Drizzle ORM.
+
+Our frontend UI part in HTML form is already inside this repository and all tables for schema are also available, now the main task for developer is to automate the process in such a way that a non-developer could easily be able to build projects through AI, so first part is to give prompt to generate drizzle schema for tables, non-developer has created through readme and have put inside the github repo, second task is to take readme and generate prod grade UI with features like adding, deleting, updating and listing stuff. So, one is schema prompt and other is UI generation prompt and two jobs are being automated. Let's see how can we automate the job of backend developer using AI.
+
+
+
+
